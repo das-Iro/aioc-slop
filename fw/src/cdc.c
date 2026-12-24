@@ -31,7 +31,7 @@ void cdc_reset(void)
         port[i].lines = 0;
         port[i].in_busy = port[i].zlp = port[i].rx_paused = false;
     }
-    cfg_tx_head = cfg_tx_tail = 0;
+    cfg_tx_tail = cfg_tx_head;      /* consumer side: no race with cfg_write */
     ptt_set_lines(0);
     menu_dtr(false);
 }
@@ -57,8 +57,17 @@ int cdc_setup(const usb_setup_t *s, uint8_t *buf, const uint8_t **in)
     case 0x22: {                                     /* SET_CONTROL_LINE_STATE */
         uint8_t old = p->lines;
         p->lines = s->wValue & 3;
-        if (idx == 1)
+        if (idx == 1) {
+            if (!old && p->lines) {
+                /* port opened: drop what the radio sent while nobody
+                 * listened (the RX ring may have wrapped) and any stale
+                 * packet still waiting in the IN endpoint */
+                uart_rx_flush();
+                usb_ep_tx_abort(EP_RADIO);
+                p->in_busy = p->zlp = false;
+            }
             ptt_set_lines(p->lines);
+        }
         else if ((old ^ p->lines) & 1)
             menu_dtr(p->lines & 1);
         return 0;
@@ -165,7 +174,13 @@ void cfg_write(const char *s, uint16_t n)
     usb_pend();
 }
 
-void cfg_flush(void) { cfg_tx_head = cfg_tx_tail; }
+void cfg_flush(void)
+{
+    uint32_t pm = __get_PRIMASK();
+    __disable_irq();                 /* the USB ISR moves tail */
+    cfg_tx_head = cfg_tx_tail;
+    __set_PRIMASK(pm);
+}
 
 bool cfg_getc(uint8_t *c)
 {

@@ -27,6 +27,7 @@ typedef struct {
 void audio_init(void);
 void audio_reset(void);                 /* bus reset / (de)configuration */
 void audio_suspend(void);
+void audio_dac_silence(void);           /* fill the DAC ring with mid-scale */
 void audio_resync(void);                /* after long interrupt stalls */
 void audio_gain_update(void);           /* after cfg.vol_* / mute_* changed */
 void audio_sof(uint32_t t, uint16_t fn);

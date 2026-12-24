@@ -13,6 +13,8 @@ volatile uint32_t uart_rx_bytes, uart_tx_bytes;
 
 static uint16_t rx_wr(void) { return (uint16_t)(RX_N - DMA1_Channel5->CNDTR) & (RX_N - 1); }
 
+void uart_rx_flush(void) { rx_rd = rx_wr(); }
+
 uint16_t uart_rx_avail(void) { return (uint16_t)(rx_wr() - rx_rd) & (RX_N - 1); }
 
 uint16_t uart_rx_read(uint8_t *dst, uint16_t max)

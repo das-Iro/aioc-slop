@@ -38,7 +38,7 @@
                                      noise floor as 2.4 MS/s, -9 % CPU */
 #endif
 #define ADC_CLKS ((uint32_t[]){ 28, 30, 34, 40, 64, 148, 388, 1228 }[ADC_SMP])
-#define FS_N     512u             /* fs-rate rings */
+#define FS_N     1024u            /* fs-rate rings (8 ms at 48 kHz + headroom) */
 #define FS_M     (FS_N - 1u)
 #define LEAD_US  1500u            /* DAC ring kept this far ahead of playback */
 
@@ -496,13 +496,17 @@ void audio_reset(void)
     loop_reset(&in_s);
 }
 
+void audio_dac_silence(void)
+{
+    for (uint32_t i = 0; i < HW_N; i++)
+        dac_hw[i] = 0x8000;
+}
+
 void audio_suspend(void)
 {
     audio_reset();
     ts_valid = false;
-    /* no more SOFs, so the DSP stops: silence the DAC ring */
-    for (uint32_t i = 0; i < HW_N; i++)
-        dac_hw[i] = 0x8000;
+    audio_dac_silence();
 }
 
 void audio_resync(void)   /* any context */

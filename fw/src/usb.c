@@ -109,6 +109,16 @@ uint16_t usb_ep_rx(uint8_t ep, uint8_t *dst)
 
 void usb_ep_rx_enable(uint8_t ep) { ep_stat_rx(ep, USB_EP_RX_VALID); }
 
+void usb_ep_tx_abort(uint8_t ep) { ep_stat_tx(ep, USB_EP_TX_NAK); }
+
+/* Data toggle back to DATA0 (DTOG bits are toggle-on-write-1) */
+static void ep_reset_toggle(uint8_t ep, bool in)
+{
+    uint16_t v = EPR(ep);
+    EPR(ep) = (v & USB_EPREG_MASK) | USB_EP_CTR_RX | USB_EP_CTR_TX |
+              (v & (in ? USB_EP_DTOG_TX : USB_EP_DTOG_RX));
+}
+
 volatile uint16_t *usb_ep_pma(uint8_t ep) { return PMA16(BT_ADDR_TX(ep)); }
 
 uint16_t usb_iso_rx_count(uint8_t ep)
@@ -273,6 +283,12 @@ static int handle_setup(const usb_setup_t *s, uint8_t *buf, const uint8_t **in)
         buf[0] = 0; buf[1] = 0;
         return 2;
     case 0x01:                       /* CLEAR_FEATURE */
+        if (rcpt == 2 && s->wValue == 0) {           /* ENDPOINT_HALT */
+            uint8_t ep = s->wIndex & 0x0F;
+            if (ep != 0 && ep != EP_AUDIO_OUT && ep != EP_AUDIO_IN && ep < EP_COUNT)
+                ep_reset_toggle(ep, s->wIndex & 0x80);
+        }
+        return 0;
     case 0x03:                       /* SET_FEATURE */
         return 0;
     case 0x05:                       /* SET_ADDRESS (applied after status) */

@@ -8,8 +8,14 @@ int main(void);
 void Reset_Handler(void);
 void Default_Handler(void);
 
-/* A fault or unexpected interrupt: halt here (visible with a debugger). */
-void Default_Handler(void) { __disable_irq(); for (;;) __WFI(); }
+/* A fault or unexpected interrupt: unkey the radio first, then reset (a
+ * halted core would leave PTT on with nothing to time it out). */
+void Default_Handler(void)
+{
+    __disable_irq();
+    GPIOA->BRR = (1u << PTT1_PIN) | (1u << PTT2_PIN);
+    NVIC_SystemReset();
+}
 
 #define WEAK __attribute__((weak, alias("Default_Handler")))
 void NMI_Handler(void) WEAK;          void HardFault_Handler(void) WEAK;

@@ -1,5 +1,6 @@
 /* Settings in the last 2 KB flash page */
 #include "settings.h"
+#include "audio.h"
 
 #define SETTINGS_MAGIC   0x434F4941u   /* "AIOC" */
 #define SETTINGS_VERSION 2
@@ -82,9 +83,14 @@ bool settings_save(void)
     NVIC_SetPriority(FLASH_IRQn, PRIO_DELAY);
     NVIC_EnableIRQ(FLASH_IRQn);
 
+    /* The erase stalls the CPU for ~40 ms while the DAC DMA keeps cycling
+     * its ring: fill it with silence first, with no DSP run in between,
+     * so a keyed radio doesn't transmit a loop of the last 4 ms. */
     FLASH->CR = FLASH_CR_PER;
     FLASH->AR = (uint32_t)_settings_page;
-    ok = flash_start_wait(FLASH_CR_PER | FLASH_CR_STRT);
+    __disable_irq();
+    audio_dac_silence();
+    ok = flash_start_wait(FLASH_CR_PER | FLASH_CR_STRT);   /* re-enables IRQs */
 
     const uint16_t *src = (const uint16_t *)&cfg;
     volatile uint16_t *dst = (volatile uint16_t *)_settings_page;

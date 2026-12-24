@@ -42,6 +42,7 @@ void usb_init(void);
 void     usb_ep_tx(uint8_t ep, const uint8_t *src, uint16_t n);
 uint16_t usb_ep_rx(uint8_t ep, uint8_t *dst);   /* copies the received packet */
 void     usb_ep_rx_enable(uint8_t ep);
+void     usb_ep_tx_abort(uint8_t ep);   /* drop a pending IN packet */
 
 /* Isochronous endpoints: both double-buffer descriptors point at one PMA
  * buffer; data is copied in/out inside the CTR interrupt. */
